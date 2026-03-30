@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Debt Records – IDAS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-icon">⬡</span>
+    <span class="brand-text">IDAS</span>
+  </div>
+  <nav class="nav-links">
+    <a href="../index.html"  class="nav-item"><span class="nav-icon">◈</span><span class="nav-label">Dashboard</span></a>
+    <a href="records.html"   class="nav-item active"><span class="nav-icon">◉</span><span class="nav-label">Records</span></a>
+    <a href="add-record.html" class="nav-item"><span class="nav-icon">◎</span><span class="nav-label">Add Record</span></a>
+    <a href="reports.html"   class="nav-item"><span class="nav-icon">◍</span><span class="nav-label">Reports</span></a>
+  </nav>
+  <div class="sidebar-footer"><span class="mono">v1.0 · 2024</span></div>
+</aside>
+
+<main class="main">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Debt Records</h1>
+      <p class="page-sub">All debt entries · filterable by country &amp; year</p>
+    </div>
+    <a href="add-record.html" class="btn btn-primary">+ Add Record</a>
+  </header>
+
+  <section class="card">
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <label class="mono" style="font-size:.75rem;color:var(--text2)">Country:</label>
+      <select id="filterCountry" class="select-sm" onchange="loadRecords()">
+        <option value="">All Countries</option>
+      </select>
+
+      <label class="mono" style="font-size:.75rem;color:var(--text2)">Year:</label>
+      <select id="filterYear" class="select-sm" onchange="loadRecords()">
+        <option value="">All Years</option>
+        <option>2021</option><option>2022</option><option>2023</option><option>2024</option>
+      </select>
+
+      <button class="btn btn-ghost" onclick="clearFilters()" style="margin-left:auto;padding:.4rem .9rem;font-size:.8rem">Clear</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>Country</th><th>Debt Type</th>
+            <th>Year</th><th>Amount (local)</th><th>Currency</th>
+            <th>Amount (USD)</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody">
+          <tr><td colspan="8" class="loading-cell">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Edit modal (simple inline) -->
+  <div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+       z-index:500;display:none;align-items:center;justify-content:center">
+    <div style="background:var(--navy2);border:1px solid var(--border);border-radius:12px;padding:2rem;width:380px">
+      <h3 style="font-family:var(--ff-display);margin-bottom:1.2rem">Edit Debt Record</h3>
+      <input type="hidden" id="editId"/>
+      <div class="form-group" style="margin-bottom:.9rem">
+        <label class="form-label">Amount</label>
+        <input type="number" id="editAmount" class="form-input" step="0.01"/>
+      </div>
+      <div class="form-group" style="margin-bottom:.9rem">
+        <label class="form-label">Year</label>
+        <input type="number" id="editYear" class="form-input" min="2000" max="2030"/>
+      </div>
+      <div class="form-group" style="margin-bottom:1.4rem">
+        <label class="form-label">Currency</label>
+        <select id="editCurrency" class="form-select"></select>
+      </div>
+      <div style="display:flex;gap:.8rem">
+        <button class="btn btn-primary" onclick="saveEdit()">Save</button>
+        <button class="btn btn-ghost"   onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script>
+let allRecords = [];
+
+document.addEventListener("DOMContentLoaded", async () => {
+  // Populate country filter
+  const countries = await api.getCountries();
+  const sel = document.getElementById("filterCountry");
+  countries.forEach(c => {
+    sel.innerHTML += `<option value="${c.country_id}">${c.country_name}</option>`;
+  });
+
+  // Populate currency options in edit modal
+  const rates = await api.getRates();
+  const curr  = document.getElementById("editCurrency");
+  rates.forEach(r => { curr.innerHTML += `<option>${r.currency}</option>`; });
+
+  loadRecords();
+});
+
+async function loadRecords() {
+  const tbody  = document.getElementById("recordsBody");
+  tbody.innerHTML = `<tr><td colspan="8" class="loading-cell">Loading…</td></tr>`;
+  const params = {};
+  const country = document.getElementById("filterCountry").value;
+  const year    = document.getElementById("filterYear").value;
+  if (country) params.country_id = country;
+  if (year)    params.year = year;
+
+  try {
+    allRecords = await api.getRecords(params);
+    if (!allRecords.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="loading-cell">No records found.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = allRecords.map(r => `
+      <tr>
+        <td class="rank-num">${r.debt_id}</td>
+        <td class="country-name">${esc(r.country_name)}</td>
+        <td><span class="region-tag">${esc(r.type_name)}</span></td>
+        <td class="mono">${r.year}</td>
+        <td class="debt-amount">${fmtNum(r.amount)}</td>
+        <td class="mono">${esc(r.currency)}</td>
+        <td class="debt-amount">${fmtUSD(r.amount_usd)}</td>
+        <td>
+          <button class="btn btn-ghost" style="padding:.3rem .7rem;font-size:.75rem"
+            onclick="openEdit(${r.debt_id},${r.amount},'${r.year}','${r.currency}')">Edit</button>
+          <button class="btn btn-danger" style="padding:.3rem .7rem;font-size:.75rem;margin-left:.3rem"
+            onclick="deleteRecord(${r.debt_id})">Del</button>
+        </td>
+      </tr>`).join("");
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="8" class="loading-cell" style="color:#ef4444">${e.message}</td></tr>`;
+  }
+}
+
+function clearFilters() {
+  document.getElementById("filterCountry").value = "";
+  document.getElementById("filterYear").value = "";
+  loadRecords();
+}
+
+function openEdit(id, amount, year, currency) {
+  document.getElementById("editId").value       = id;
+  document.getElementById("editAmount").value   = amount;
+  document.getElementById("editYear").value     = year;
+  document.getElementById("editCurrency").value = currency;
+  document.getElementById("editModal").style.display = "flex";
+}
+function closeModal() { document.getElementById("editModal").style.display = "none"; }
+
+async function saveEdit() {
+  const id = document.getElementById("editId").value;
+  const body = {
+    amount:   document.getElementById("editAmount").value,
+    year:     document.getElementById("editYear").value,
+    currency: document.getElementById("editCurrency").value,
+  };
+  try {
+    await api.updateRecord(id, body);
+    showToast("Record updated ✓");
+    closeModal();
+    loadRecords();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+async function deleteRecord(id) {
+  if (!confirm("Delete this record?")) return;
+  try {
+    await api.deleteRecord(id);
+    showToast("Record deleted");
+    loadRecords();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+function esc(s) { return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+</script>
+</body>
+</html>

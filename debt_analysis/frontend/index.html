@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>International Debt Analysis System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- ── SIDEBAR NAV ── -->
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-icon">⬡</span>
+    <span class="brand-text">IDAS</span>
+  </div>
+  <nav class="nav-links">
+    <a href="index.html"        class="nav-item active" data-tip="Dashboard">
+      <span class="nav-icon">◈</span><span class="nav-label">Dashboard</span>
+    </a>
+    <a href="pages/records.html" class="nav-item" data-tip="Debt Records">
+      <span class="nav-icon">◉</span><span class="nav-label">Records</span>
+    </a>
+    <a href="pages/add-record.html" class="nav-item" data-tip="Add Record">
+      <span class="nav-icon">◎</span><span class="nav-label">Add Record</span>
+    </a>
+    <a href="pages/reports.html" class="nav-item" data-tip="Reports">
+      <span class="nav-icon">◍</span><span class="nav-label">Reports</span>
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="mono">v1.0 · 2024</span>
+  </div>
+</aside>
+
+<!-- ── MAIN CONTENT ── -->
+<main class="main">
+
+  <!-- Header -->
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Global Debt Overview</h1>
+      <p class="page-sub">Real-time international sovereign debt data · USD-normalised</p>
+    </div>
+    <div class="header-actions">
+      <div class="live-badge">
+        <span class="pulse"></span> LIVE
+      </div>
+    </div>
+  </header>
+
+  <!-- KPI Cards -->
+  <section class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card kpi-primary">
+      <div class="kpi-label">Total Global Debt</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+      <div class="kpi-sub">across all countries · USD</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Countries Tracked</div>
+      <div class="kpi-value" id="kpiCountries">—</div>
+      <div class="kpi-sub">active data sources</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Debt Records</div>
+      <div class="kpi-value" id="kpiRecords">—</div>
+      <div class="kpi-sub">total entries</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg. Country Debt</div>
+      <div class="kpi-value" id="kpiAvg">—</div>
+      <div class="kpi-sub">per country · USD</div>
+    </div>
+  </section>
+
+  <!-- Top Countries Table -->
+  <section class="card wide-card">
+    <div class="card-header">
+      <h2 class="card-title">Top Countries by Debt</h2>
+      <div class="card-controls">
+        <select id="topLimit" class="select-sm" onchange="loadTopCountries()">
+          <option value="5">Top 5</option>
+          <option value="10" selected>Top 10</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="topTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Country</th>
+            <th>Region</th>
+            <th>Total Debt (USD)</th>
+            <th>Share</th>
+            <th>Bar</th>
+          </tr>
+        </thead>
+        <tbody id="topTableBody">
+          <tr><td colspan="6" class="loading-cell">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Alerts -->
+  <section class="card" id="alertsSection" style="display:none">
+    <div class="card-header">
+      <h2 class="card-title alert-title">⚠ Threshold Alerts</h2>
+    </div>
+    <div id="alertsList"></div>
+  </section>
+
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Reports – IDAS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="../css/style.css"/>
+<!-- Chart.js for bar/line charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-icon">⬡</span><span class="brand-text">IDAS</span>
+  </div>
+  <nav class="nav-links">
+    <a href="../index.html"   class="nav-item"><span class="nav-icon">◈</span><span class="nav-label">Dashboard</span></a>
+    <a href="records.html"    class="nav-item"><span class="nav-icon">◉</span><span class="nav-label">Records</span></a>
+    <a href="add-record.html" class="nav-item"><span class="nav-icon">◎</span><span class="nav-label">Add Record</span></a>
+    <a href="reports.html"    class="nav-item active"><span class="nav-icon">◍</span><span class="nav-label">Reports</span></a>
+  </nav>
+  <div class="sidebar-footer"><span class="mono">v1.0 · 2024</span></div>
+</aside>
+
+<main class="main">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Reports &amp; Analytics</h1>
+      <p class="page-sub">Aggregated views · debt-to-GDP · year comparisons</p>
+    </div>
+  </header>
+
+  <section class="card" style="overflow:visible">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('top')">Top Countries</button>
+      <button class="tab-btn"        onclick="switchTab('yearly')">Yearly Trend</button>
+      <button class="tab-btn"        onclick="switchTab('avg')">Average Debt</button>
+      <button class="tab-btn"        onclick="switchTab('gdp')">Debt-to-GDP</button>
+      <button class="tab-btn"        onclick="switchTab('type')">By Type</button>
+    </div>
+
+    <!-- Tab: Top Countries Chart -->
+    <div class="tab-content active" id="tab-top">
+      <div style="position:relative;height:340px">
+        <canvas id="chartTop"></canvas>
+      </div>
+    </div>
+
+    <!-- Tab: Yearly Trend -->
+    <div class="tab-content" id="tab-yearly">
+      <div style="margin-bottom:1rem;display:flex;gap:.8rem;align-items:center">
+        <label class="mono" style="font-size:.75rem;color:var(--text2)">Filter Country:</label>
+        <select id="yearlyCountryFilter" class="select-sm" onchange="renderYearly()">
+          <option value="">All Countries</option>
+        </select>
+      </div>
+      <div style="position:relative;height:340px">
+        <canvas id="chartYearly"></canvas>
+      </div>
+    </div>
+
+    <!-- Tab: Average Debt -->
+    <div class="tab-content" id="tab-avg">
+      <div class="table-wrap">
+        <table class="data-table" id="avgTable">
+          <thead>
+            <tr><th>Rank</th><th>Country</th><th>Avg Yearly Debt (USD)</th></tr>
+          </thead>
+          <tbody id="avgBody">
+            <tr><td colspan="3" class="loading-cell">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab: Debt-to-GDP -->
+    <div class="tab-content" id="tab-gdp">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Country</th><th>Year</th><th>Debt-to-GDP %</th><th>Rating</th></tr>
+          </thead>
+          <tbody id="gdpBody">
+            <tr><td colspan="4" class="loading-cell">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab: By Type -->
+    <div class="tab-content" id="tab-type">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Country</th><th>Year</th><th>Debt Type</th><th>Total (USD)</th></tr>
+          </thead>
+          <tbody id="typeBody">
+            <tr><td colspan="4" class="loading-cell">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../js/api.js"></script>
+<script>
+/* ── Chart.js global defaults ── */
+Chart.defaults.color            = "#94a3b8";
+Chart.defaults.borderColor      = "rgba(255,255,255,0.07)";
+Chart.defaults.font.family      = "'DM Mono', monospace";
+Chart.defaults.font.size        = 11;
+
+let topData = [], yearlyData = [], avgData = [], gdpData = [], typeData = [];
+let chartTop, chartYearly;
+let tabsLoaded = {};
+
+/* ── Tab switching ── */
+function switchTab(name) {
+  document.querySelectorAll(".tab-btn").forEach((b, i) => {
+    b.classList.toggle("active", b.textContent.toLowerCase().includes(name) ||
+      (name==="top"&&i===0)||(name==="yearly"&&i===1)||(name==="avg"&&i===2)||(name==="gdp"&&i===3)||(name==="type"&&i===4));
+  });
+  document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  if (!tabsLoaded[name]) { tabsLoaded[name] = true; loadTab(name); }
+}
+
+/* ── Load & render ── */
+async function loadTab(name) {
+  try {
+    if (name === "top")    { topData    = await api.topCountries(10); renderTop(); }
+    if (name === "yearly") { yearlyData = await api.yearlyComparison(); populateCountryFilter(); renderYearly(); }
+    if (name === "avg")    { avgData    = await api.averageDebt(); renderAvg(); }
+    if (name === "gdp")    { gdpData    = await api.debtToGdp(); renderGdp(); }
+    if (name === "type")   { typeData   = await api.debtByType(); renderType(); }
+  } catch (e) { console.error(e); }
+}
+
+/* ── Top Countries Bar Chart ── */
+function renderTop() {
+  const labels = topData.map(r => r.country_name);
+  const values = topData.map(r => parseFloat(r.total_debt_usd));
+  if (chartTop) chartTop.destroy();
+  chartTop = new Chart(document.getElementById("chartTop"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Total Debt (USD)",
+        data: values,
+        backgroundColor: values.map((_, i) =>
+          i === 0 ? "rgba(245,158,11,0.85)" : "rgba(245,158,11,0.35)"),
+        borderColor: "rgba(245,158,11,0.8)",
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => fmtUSD(ctx.raw) } }
+      },
+      scales: {
+        y: { ticks: { callback: v => fmtUSD(v) }, grid: { color: "rgba(255,255,255,0.05)" } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+/* ── Yearly Trend Line Chart ── */
+function populateCountryFilter() {
+  const names = [...new Set(yearlyData.map(r => r.country_name))].sort();
+  const sel = document.getElementById("yearlyCountryFilter");
+  sel.innerHTML = `<option value="">All Countries</option>` +
+    names.map(n => `<option>${n}</option>`).join("");
+}
+
+function renderYearly() {
+  const filter = document.getElementById("yearlyCountryFilter").value;
+  let data = yearlyData;
+  if (filter) data = data.filter(r => r.country_name === filter);
+
+  const years = [...new Set(data.map(r => r.year))].sort();
+  const countries = [...new Set(data.map(r => r.country_name))];
+  const colors = ["#f59e0b","#14b8a6","#6366f1","#ec4899","#10b981","#f97316","#3b82f6","#a855f7","#84cc16","#ef4444"];
+
+  const datasets = countries.map((country, i) => ({
+    label: country,
+    data: years.map(y => {
+      const row = data.find(r => r.country_name === country && r.year == y);
+      return row ? parseFloat(row.total_debt_usd) : null;
+    }),
+    borderColor: colors[i % colors.length],
+    backgroundColor: colors[i % colors.length] + "22",
+    borderWidth: 2,
+    tension: 0.35,
+    fill: false,
+    pointRadius: 4,
+  }));
+
+  if (chartYearly) chartYearly.destroy();
+  chartYearly = new Chart(document.getElementById("chartYearly"), {
+    type: "line",
+    data: { labels: years, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtUSD(ctx.raw)}` } } },
+      scales: {
+        y: { ticks: { callback: v => fmtUSD(v) }, grid: { color: "rgba(255,255,255,0.05)" } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+/* ── Average Debt Table ── */
+function renderAvg() {
+  document.getElementById("avgBody").innerHTML = avgData.map((r, i) => `
+    <tr>
+      <td class="rank-num">${i + 1}</td>
+      <td class="country-name">${esc(r.country_name)}</td>
+      <td class="debt-amount">${fmtUSD(r.avg_yearly_debt_usd)}</td>
+    </tr>`).join("");
+}
+
+/* ── Debt-to-GDP Table ── */
+function renderGdp() {
+  document.getElementById("gdpBody").innerHTML = gdpData.map(r => {
+    const pct = parseFloat(r.debt_to_gdp_pct);
+    const rating = pct > 200 ? "🔴 Critical" : pct > 100 ? "🟠 High" : pct > 60 ? "🟡 Moderate" : "🟢 Low";
+    return `
+      <tr>
+        <td class="country-name">${esc(r.country_name)}</td>
+        <td class="mono">${r.year}</td>
+        <td class="debt-amount">${pct}%</td>
+        <td>${rating}</td>
+      </tr>`;
+  }).join("");
+}
+
+/* ── Debt-by-Type Table ── */
+function renderType() {
+  document.getElementById("typeBody").innerHTML = typeData.map(r => `
+    <tr>
+      <td class="country-name">${esc(r.country_name)}</td>
+      <td class="mono">${r.year}</td>
+      <td><span class="region-tag">${esc(r.type_name)}</span></td>
+      <td class="debt-amount">${fmtUSD(r.total_usd)}</td>
+    </tr>`).join("");
+}
+
+/* ── Escape helper ── */
+function esc(s) { return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* ── Init: load first tab ── */
+document.addEventListener("DOMContentLoaded", () => {
+  tabsLoaded["top"] = true;
+  loadTab("top");
+});
+</script>
+</body>
+</html>

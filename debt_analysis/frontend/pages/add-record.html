@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Add Record – IDAS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-icon">⬡</span><span class="brand-text">IDAS</span>
+  </div>
+  <nav class="nav-links">
+    <a href="../index.html"   class="nav-item"><span class="nav-icon">◈</span><span class="nav-label">Dashboard</span></a>
+    <a href="records.html"    class="nav-item"><span class="nav-icon">◉</span><span class="nav-label">Records</span></a>
+    <a href="add-record.html" class="nav-item active"><span class="nav-icon">◎</span><span class="nav-label">Add Record</span></a>
+    <a href="reports.html"    class="nav-item"><span class="nav-icon">◍</span><span class="nav-label">Reports</span></a>
+  </nav>
+  <div class="sidebar-footer"><span class="mono">v1.0 · 2024</span></div>
+</aside>
+
+<main class="main">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Add Entry</h1>
+      <p class="page-sub">Submit a new country or debt record</p>
+    </div>
+  </header>
+
+  <!-- TWO PANELS -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;align-items:start">
+
+    <!-- Panel 1: Add Debt Record -->
+    <section class="card form-section" style="max-width:100%">
+      <div class="card-header">
+        <h2 class="card-title">New Debt Record</h2>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Country</label>
+          <select id="drCountry" class="form-select"><option value="">Loading…</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Debt Type</label>
+          <select id="drType" class="form-select"><option value="">Loading…</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Year</label>
+          <input type="number" id="drYear" class="form-input" value="2024" min="2000" max="2030"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Currency</label>
+          <select id="drCurrency" class="form-select" onchange="liveConvert()">
+            <option value="">Loading…</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Amount (in local currency, billions)</label>
+          <input type="number" id="drAmount" class="form-input" placeholder="e.g. 1500.00"
+                 step="0.01" oninput="liveConvert()"/>
+        </div>
+        <!-- Live USD conversion preview -->
+        <div class="form-group full" id="convertPreviewWrap" style="display:none">
+          <div style="background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);
+               border-radius:8px;padding:.8rem 1rem;display:flex;justify-content:space-between;align-items:center">
+            <span style="color:var(--text2);font-size:.82rem;font-family:var(--ff-mono)">≈ USD equivalent</span>
+            <span id="convertPreview" style="color:var(--amber);font-family:var(--ff-display);font-size:1.1rem;font-weight:700">—</span>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="submitRecord()">Add Record</button>
+        <button class="btn btn-ghost"   onclick="resetRecord()">Reset</button>
+      </div>
+    </section>
+
+    <!-- Panel 2: Add Country -->
+    <section class="card" style="max-width:100%">
+      <div class="card-header">
+        <h2 class="card-title">Add New Country</h2>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Country Name</label>
+          <input type="text" id="ctryName" class="form-input" placeholder="e.g. South Korea"/>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Region</label>
+          <select id="ctryRegion" class="form-select">
+            <option>Asia</option>
+            <option>Europe</option>
+            <option>North America</option>
+            <option>South America</option>
+            <option>Africa</option>
+            <option>Middle East</option>
+            <option>Oceania</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="submitCountry()">Add Country</button>
+      </div>
+
+      <!-- Currency Converter Widget -->
+      <div class="card-header" style="margin-top:.5rem;border-top:1px solid var(--border)">
+        <h2 class="card-title">Currency Converter</h2>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Amount</label>
+          <input type="number" id="cvtAmt" class="form-input" placeholder="1000" oninput="doConvert()"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">From Currency</label>
+          <select id="cvtCurr" class="form-select" onchange="doConvert()"></select>
+        </div>
+        <div class="form-group full">
+          <div id="cvtResult" style="font-family:var(--ff-display);font-size:1.4rem;font-weight:700;
+               color:var(--amber);padding:.6rem 0;min-height:2.5rem">—</div>
+          <div style="font-size:.75rem;color:var(--muted);font-family:var(--ff-mono)">
+            = USD equivalent at today's rate
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script>
+let ratesCache = [];
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const [countries, types, rates] = await Promise.all([
+    api.getCountries(), api.getDebtTypes(), api.getRates()
+  ]);
+  ratesCache = rates;
+
+  fill("drCountry",  countries, c => `<option value="${c.country_id}">${c.country_name}</option>`);
+  fill("drType",     types,     t => `<option value="${t.debt_type_id}">${t.type_name}</option>`);
+  fill("drCurrency", rates,     r => `<option>${r.currency}</option>`);
+  fill("cvtCurr",    rates,     r => `<option>${r.currency}</option>`);
+});
+
+function fill(id, arr, tpl) {
+  document.getElementById(id).innerHTML = arr.map(tpl).join("");
+}
+
+async function liveConvert() {
+  const amt  = parseFloat(document.getElementById("drAmount").value);
+  const curr = document.getElementById("drCurrency").value;
+  const wrap = document.getElementById("convertPreviewWrap");
+  if (!amt || !curr) { wrap.style.display = "none"; return; }
+  wrap.style.display = "block";
+  try {
+    const res = await api.convert(amt, curr);
+    document.getElementById("convertPreview").textContent = fmtUSD(res.usd);
+  } catch { document.getElementById("convertPreview").textContent = "—"; }
+}
+
+async function doConvert() {
+  const amt  = parseFloat(document.getElementById("cvtAmt").value);
+  const curr = document.getElementById("cvtCurr").value;
+  if (!amt || !curr) { document.getElementById("cvtResult").textContent = "—"; return; }
+  try {
+    const res = await api.convert(amt, curr);
+    document.getElementById("cvtResult").textContent = fmtUSD(res.usd);
+  } catch { document.getElementById("cvtResult").textContent = "Error"; }
+}
+
+async function submitRecord() {
+  const body = {
+    country_id:   parseInt(document.getElementById("drCountry").value),
+    debt_type_id: parseInt(document.getElementById("drType").value),
+    year:         parseInt(document.getElementById("drYear").value),
+    amount:       parseFloat(document.getElementById("drAmount").value),
+    currency:     document.getElementById("drCurrency").value,
+  };
+  if (!body.country_id || !body.debt_type_id || !body.amount || !body.currency) {
+    showToast("Please fill all fields", "error"); return;
+  }
+  try {
+    const res = await api.addRecord(body);
+    showToast(`Debt record #${res.debt_id} added ✓`);
+    resetRecord();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+function resetRecord() {
+  ["drAmount","drYear"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("convertPreviewWrap").style.display = "none";
+}
+
+async function submitCountry() {
+  const body = {
+    country_name: document.getElementById("ctryName").value.trim(),
+    region:       document.getElementById("ctryRegion").value,
+  };
+  if (!body.country_name) { showToast("Enter a country name", "error"); return; }
+  try {
+    const res = await api.addCountry(body);
+    showToast(`Country "${body.country_name}" added (ID: ${res.country_id}) ✓`);
+    document.getElementById("ctryName").value = "";
+    // Refresh country dropdown
+    const countries = await api.getCountries();
+    fill("drCountry", countries, c => `<option value="${c.country_id}">${c.country_name}</option>`);
+  } catch (e) { showToast(e.message, "error"); }
+}
+</script>
+</body>
+</html>
